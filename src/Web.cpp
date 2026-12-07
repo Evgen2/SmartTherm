@@ -273,6 +273,7 @@ extern void onOTAEnd(void);
 extern void exitOTAError(uint8_t err); 
 extern void OTloop_callback(void);
 
+
 extern RTC_NOINIT_ATTR unsigned short int bootCount, bootReason, bootSts, bootSts1, bootSts2;
 extern unsigned short int _bootCount, _bootReason, _bootSts, _bootSts1, _bootSts2; //  состояние в момент старта
 
@@ -382,6 +383,8 @@ void setup_web_common(void)
   portal.config(config);
   portal.onConnect(onConnect);  // Register the ConnectExit function
   portal.begin();
+  //WiFi.setTxPower(WIFI_POWER_11dBm); //test
+  portal.host().enableDelay(false); // Отключает искусственные задержки внутри WebServer::handleClient()
 
   WiFiWebServer&  webServer = portal.host();
 
@@ -588,7 +591,7 @@ extern int minRamFree;
 
       Info6.value += str;
 
-      sprintf(str,"<br>RoomSetpoint change src %d from %f to %f at ", 
+      sprintf(str,"<br>RoomSetpoint change src %d from %g to %g at ", 
       SmOT.src_lastSetPointChange, SmOT.oldTroomSetpoint, SmOT.mypid.xTag); 
       Info6.value += str;
 //    t_lastSetPointChange = time(nullptr);
@@ -1282,7 +1285,7 @@ if(SmOT.useMQTT)
 #endif // MQTT_USE 
 #if PID_USE
     if(SmOT.usePID && SmOT.enable_CentralHeating)
-    {   Info1.value += "<br>управление по PID";
+    {   Info1.value += "управление по PID";
         if(SmOT.usePID & 0x02)
               Info1.value += "без ограничений";
       Info1.value += " Tindoor " + String(SmOT.tempindoor) + " ";
@@ -1841,10 +1844,21 @@ String onSetupPID(AutoConnectAux& aux, PageArgument& args)
 
 #if  MQTT_USE 
   if(SmOT.useMQTT)
-  { Info1.value += ", MQTT/HA:";
-    sprintf(str0,"3=number.%s_t_indoor,",SmOT.MQTT_devname);
+  { char str[60];
+//upper->lower, (' ') -> ('_')
+    for(int i=0; i<sizeof(SmOT.MQTT_devname); i++)
+    { if(SmOT.MQTT_devname[i] == ' ')
+        str[i] ='_';
+      else
+        str[i] = tolower((unsigned char)SmOT.MQTT_devname[i]);
+      if(str[i] == 0)
+        break;
+    }
+
+    Info1.value += ", MQTT/HA:";
+    sprintf(str0,"3=number.%s_t_indoor,",str);
     Info1.value += str0;
-    sprintf(str0,"4=number.%s_t_outdoor",SmOT.MQTT_devname);
+    sprintf(str0,"4=number.%s_t_outdoor",str);
     Info1.value += str0;
   }
 #endif
@@ -2027,6 +2041,21 @@ void loop_web()
 {  int rc,  dt;
 static unsigned long t0=0; 
 
+#if 0
+ {
+  static unsigned long lastCall = millis();
+  static unsigned long maxGap = 0;
+  unsigned long now = millis();
+  unsigned long gap = now - lastCall;
+  lastCall = now;
+
+  if (gap > maxGap || gap >2000) {
+    maxGap = gap;
+    now = micros();
+    Serial.printf("[LOOP MAX GAP] %lu ms Gap %lu\n", maxGap, gap);
+  }
+ }
+#endif 
   portal.handleClient();
 
   /* 3->0->3->7->1->7->1 //изменения статуса при коннекте-реконнекте 

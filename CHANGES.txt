@@ -1,3 +1,7 @@
+0.8.4.17
+* MQTT sendData redesign (from 0.8.5.29)
+* change AutoConnect to v 1.5.2
+
 0.8.4.16
 * MQTT mqtt.setKeepAlive(60), Relay state at start fix, add MQTT_DEBUG flag
 * add remote host domain name

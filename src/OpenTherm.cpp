@@ -622,9 +622,11 @@ OpenThermVendor OTvendorList[] =
 	6, "IDEAL",
 	8, "Buderus/Bosch/Hoval",
 	9, "Ferrolli",
+	10, "Please report model (10)",
 	11, "Remeha/De Dietrich",
 	13, "Lamborghini", // sb f24
 	16, "Unical",
+	21, "Please report model (21)",
 	24, "Vaillant/Bulex",
 	27, "Baxi Eco4s/Luna Duo-Tec P67=0", //Baxi Nuvola B40
 	29, "Itho Daalderop",
@@ -632,12 +634,15 @@ OpenThermVendor OTvendorList[] =
 	41, "Italtherm/Radiant",
 	56, "Baxi Luna Duo-Tec P67=2",
 	71, "Haier TechLine",
+	72, "Navien Deluxe С PRO",
+	79, "Please report model (79)",
 	125, "Kotitonttu", // Toivo Т24 OK with OpenTherm
 	131, "Bosch/Nefit converter", // bosch / nefit EMS to OpenTherm converter 
 	148, "Navien",
 	173, "Intergas",
 	247, "Baxi Ampera",
-	248, "Zota" // Lux-X, mk-s plus
+	248, "Zota", // Lux-X, mk-s plus
+	249, "Please report model (249)",
 };
 
 const char * GetOTVendorName(int id)

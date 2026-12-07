@@ -1,4 +1,4 @@
-/* main.cpp */
+﻿/* main.cpp */
 // контроллер OpenTherm на ESP32/ESP8266 с измерением температуры
 // WiFi, Captive Portal, Web доступ
 // клиент-сервер (UDP или TCP)
@@ -43,6 +43,7 @@ void OTlogDelLast(void);
 void loop_time(void);
 void loop_LED(void);
 void OTloop_callback(void);
+  
 
 int ST_setCpuFrequencyMhz(int code);
 
@@ -1673,32 +1674,51 @@ M00:
 #define OT_CICLE_TIME 300
 static unsigned long OTloopUpdate_t0 =0; 
 
-//loop_callback for MQTT and web portal
+// web portal callback
 void OTloop_callback(void)
-{   if( OTloop() ) 
+{   int rc=-1;
+  unsigned long t0=millis();
+    if(SmOT.stsOT == 0)
+    {
+    rc = OTloop(); 
+    if( rc ) 
        OTloopUpdate_t0 = millis();
     else 
       delay(1);
-//  Serial.printf("OTloop_callback %ld\n", millis());
+    }
+#if SERIAL_DEBUG 
+  Serial.printf("OTloop_callback %ld rc=%d dt=%ld\n",  millis(), rc, millis()-t0);
+#endif  
     loop_LED();
     loop_time();
 } 
 
+//MQTT callback
 void loop_callback(int src)
 { static unsigned long int t0 = 0;
-  unsigned long int t; 
+  unsigned long int t, t00; 
   const unsigned int max_time_use = 300;
   unsigned int dt;
+  int rc=-1;
 
   t = millis();
   dt = t - t0;
   if(dt > max_time_use)
   {
-    if( OTloop() ) 
-       OTloopUpdate_t0 = millis();
-    else
-      delay(1);
-//    Serial.printf("=||=>>loop_callback src=%d dt %d t %ld\n", src, dt, millis());
+    t00 = millis();
+    if(SmOT.stsOT == 0)
+    { rc = OTloop();
+      if( rc ) 
+        OTloopUpdate_t0 = millis();
+      else
+        delay(1);
+    }
+#if SERIAL_DEBUG 
+    Serial.printf("=||=>>loop_callback src=%d dt %d t %ld rc=%d dt0=%ld\n", src, dt, millis(), rc,  millis()-t00);
+#endif    
+
+    loop_web();
+
     loop_LED();
     loop_time();
     t0  = millis();
@@ -1749,6 +1769,7 @@ void loop(void)
      loop2();
       delay(1);
   }
+
 #endif //st_VERS  
 }
 

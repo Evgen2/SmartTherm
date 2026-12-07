@@ -8,7 +8,7 @@
 
 #if PID_USE
 
-void  MQTT_pub_cmd(int on);
+//void  MQTT_pub_cmd(int on);
 void  MQTT_pub_cmd2(int val);
 
 int debcode = 0;
@@ -57,10 +57,11 @@ void SD_Termo::loop_PID(void)
 
     t0 = t;
 
-    { static int raz = 0;
+/*    { static int raz = 0;
        MQTT_pub_cmd(raz);
        raz = (raz + 1)&0x01;
     }
+*/
 
 /************** считаем u0 ********************/
     is = loop_pid_gettemp(start);
