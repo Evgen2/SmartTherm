@@ -2091,7 +2091,7 @@ int ST_setCpuFrequencyMhz(int code)
     if(code == 1)
       frset = 160;
     else if(code == 2)
-      frset = 160;
+      frset = 80;
      
     if(cpuf != frset)
     {  bootSts2++;  _bootSts2++;  
