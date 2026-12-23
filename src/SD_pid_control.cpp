@@ -22,6 +22,8 @@ void SD_Termo::loop_PID(void)
     static int OldBoilerStatus=0, issF = 0;
     static int smooth_increase_temp_t = 60*15;
     static int HW_flag = 0;
+    static int ramp_done = 0;          // Флаг завершения плавного разгона
+    static time_t t_first_flame = 0;   // Время первого розжига горелки в цикле разгона
     unsigned long int t;
     float  u0, _u, _uu;
     int rc, dt;
@@ -102,6 +104,8 @@ void SD_Termo::loop_PID(void)
     if(HotWater_present)
     {  if(BoilerStatus & 0x04) /* при включении горячей воды не занимаемся регулированием, хотя PID все равно вызываем */
        {    HW_flag = 1;
+            ramp_done = 0;     // Сбрасываем разгон после ГВС
+            t_first_flame = 0; // Ждем новый первый розжиг после ГВС
             return;
        }
         if(enable_CentralHeating_real && !(BoilerStatus& 0x08)) //flame off если горелка выключена
@@ -129,6 +133,8 @@ void SD_Termo::loop_PID(void)
         {
             enable_CentralHeating_real = true;
             start_heat = 1;
+            ramp_done = 0;
+            t_first_flame = 0;
             t_start_heat = now; //время включения отопления
             _ustart  = _u;
         }
@@ -143,49 +149,43 @@ void SD_Termo::loop_PID(void)
                 start_heat = 0;
 //                smooth_increase_flag = 0;
                 HW_flag = 0;
+                ramp_done = 0;
+                t_first_flame = 0;
                 t_stop_heat = now; //время выключения отопления
             }
-        } else if (enable_CentralHeating_real) { // сюда попадем, если отключим PID при отсутствии необходимости в отоплении, а замем снова включим его
+        } else if (enable_CentralHeating_real) { // сюда попадем, если отключим PID при отсутствии необходимости в отоплении, а затем снова включим его
                 enable_CentralHeating_real = false;
                 HW_flag = 0;
+                ramp_done = 0;
+                t_first_flame = 0;
                 t_stop_heat = now; //время выключения отопления
         }
     }
-/*
-    } else if(need_heat == 0 && (start_heat == 1 || start_heat == 2)) { //выключение отопления
-        dt =  now - t_start_heat;
-        if(dt > 180) //3 минуты - защита от кратковременного включения
-        {
-            enable_CentralHeating_real = false;
-            _u = umin;
-            start_heat = 0;
-            t_stop_heat = now; //время выключения отопления
-        }
-    }
-*/
-//    Serial.printf("==>PID _u %f need_heat %d enable_CentralHeating_real %d\n",
-//             _u, need_heat, enable_CentralHeating_real); 
 
     if(start_heat == 1 && need_heat == 1) //отопление включено
     {   if(BoilerStatus& 0x08) //если горелка включена
-        {   dt = now - Bstat.t_flame_on;
-            _uu = _u;
-//            if(issF == 3)
-//                _ustart = _u;
-            if(HotWater_present && HW_flag )
-            {  smooth_increase_temp_t = 60*5;
-            } else {
-                smooth_increase_temp_t = 60*15;
+        {   _uu = _u;
+            
+            if(!ramp_done)
+            {   if(t_first_flame == 0) // Фиксируем момент самого первого розжига горелки
+                    t_first_flame = now;
+
+                dt = now - t_first_flame;
+                if(HotWater_present && HW_flag)
+                {   smooth_increase_temp_t = 60*5;
+                } else {
+                    smooth_increase_temp_t = 60*15;
+                }
+
+                if(dt < smooth_increase_temp_t) //пытаемся плавно повышать температуру от первого розжига
+                {   float r = dt / float(smooth_increase_temp_t);
+                    _uu = _u * r + _ustart * (1 - r); //корректируем уставку температуры
+                } else {
+                    HW_flag = 0;
+                    ramp_done = 1; // Разгон полностью завершен
+                }
             }
 
-
-            if(dt < smooth_increase_temp_t) //пытаемся плавно повышать температуру
-            {   float r;
-                r = dt/float(smooth_increase_temp_t);
-                _uu = _u * r +  _ustart  * (1-r); //то корректируем уставку температуры
-            } else {
-                HW_flag = 0;
-            }
             if(BoilerT > _uu) //однако, если температура  теплоносителя уже достигла заданного значения
             {   _uu = BoilerT;  
 /* пытаемся предотвратить тактование */
@@ -198,7 +198,8 @@ void SD_Termo::loop_PID(void)
            _u = _uu;
 
         } else {   //если горелка еще выключена
-            if(_u - BoilerT > CH_StartGist)  //10.f
+            // Ограничиваем старт и фиксируем _ustart только до самого первого розжига горелки
+            if(!ramp_done && t_first_flame == 0 && (_u - BoilerT > CH_StartGist))
             {   _uu = BoilerT + CH_StartGist; //ограничиваем  температуру теплоносителя при включении
                 if(_uu < umin)
                    _uu =  umin;

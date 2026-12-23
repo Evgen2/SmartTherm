@@ -56,7 +56,6 @@ int ST_setCpuFrequencyMhz(int code);
  extern void mqtt_loop(void);
 #endif
 
-
 /************************************/
 class SD_Termo SmOT;
 
@@ -115,7 +114,6 @@ void LogOT(int status, int code, byte id, int messagetype,  unsigned int u88);
 #endif
 
 /* DS18b20 */
-#include <OneWire.h>
 #include <DS18B20.h>
 
 void loopDS1820(void);
@@ -474,7 +472,7 @@ void loopDS1820(void)
         if(millis()-start > 900)
         {   rc = pTsensor1->isConversionComplete();
             if(!rc)
-            { SmOT.statusDS18b20 |= 0x04;
+            { SmOT.statusDS18b20 |= 0x04; //бит таймаута
               nd = 2;
 #if SERIAL_DEBUG 
               Serial.println(F("ERROR: DS1 timeout or disconnect"));
@@ -579,12 +577,9 @@ void loopDS1820(void)
                 SmOT.t2 = t;
             SmOT.stsT2 = 1;
             SmOT.OnChangeT(t,1);    
-
           }
-
           nd = 0;
         }
-
       break;
   }
 }
@@ -1677,14 +1672,13 @@ static unsigned long OTloopUpdate_t0 =0;
 // web portal callback
 void OTloop_callback(void)
 {   int rc=-1;
-  unsigned long t0=millis();
     if(SmOT.stsOT == 0)
     {
-    rc = OTloop(); 
-    if( rc ) 
-       OTloopUpdate_t0 = millis();
-    else 
-      delay(1);
+      rc = OTloop(); 
+      if( rc ) 
+        OTloopUpdate_t0 = millis();
+      else 
+        delay(1);
     }
 #if SERIAL_DEBUG 
   Serial.printf("OTloop_callback %ld rc=%d dt=%ld\n",  millis(), rc, millis()-t0);
@@ -1696,7 +1690,7 @@ void OTloop_callback(void)
 //MQTT callback
 void loop_callback(int src)
 { static unsigned long int t0 = 0;
-  unsigned long int t, t00; 
+  unsigned long int t; 
   const unsigned int max_time_use = 300;
   unsigned int dt;
   int rc=-1;
@@ -1705,7 +1699,6 @@ void loop_callback(int src)
   dt = t - t0;
   if(dt > max_time_use)
   {
-    t00 = millis();
     if(SmOT.stsOT == 0)
     { rc = OTloop();
       if( rc ) 
@@ -1717,7 +1710,8 @@ void loop_callback(int src)
     Serial.printf("=||=>>loop_callback src=%d dt %d t %ld rc=%d dt0=%ld\n", src, dt, millis(), rc,  millis()-t00);
 #endif    
 
-    loop_web();
+    if(src == 0x11)
+        loop_web();
 
     loop_LED();
     loop_time();
@@ -2093,6 +2087,7 @@ void SD_Termo::RelayOnOff(bool onoff)
 int ST_setCpuFrequencyMhz(int code)
 {   int i, frset = 240;
     int cpuf = getCpuFrequencyMhz();
+
     if(code == 1)
       frset = 160;
     else if(code == 2)
