@@ -911,7 +911,7 @@ An OEM-specific fault/error code
 
     case OpenThermMessageID::DHWFlowRate: //19 Water flow rate in DHW circuit. (litres / minute)
       SmOT.DHWFlowRate = t;
-//      Serial.printf("DHWFlowRate=%g\n", t);
+//    Serial.printf("DHWFlowRate=%g %ld\n", t, millis());
         break;
 
     case OpenThermMessageID::Tr: // 24 f8.8  Room temperature (°C)
@@ -1476,17 +1476,26 @@ M0:
 
       case 13: // DHWFlowRate
         st++;
+        { int flrused = ot.OTid_used(OpenThermMessageID::DHWFlowRate);
+          int need = 0;
 
 // Serial.printf("13 Request: %d %d %d %x %g\n",OpenThermMessageID::DHWFlowRate, 
-// ot.OTid_used(OpenThermMessageID::DHWFlowRate), SmOT.HotWater_present, (SmOT.BoilerStatus & 0x04), SmOT.DHWFlowRate);
-        if(ot.OTid_used(OpenThermMessageID::DHWFlowRate) && SmOT.HotWater_present &&
-             ((SmOT.BoilerStatus & 0x04) || SmOT.DHWFlowRate > 0.f) )
-        {
-          request = ot.buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::DHWFlowRate, 0); //19
-        }  else {
-              goto M0;
-        }
-        break;
+//  flrused, SmOT.HotWater_present, (SmOT.BoilerStatus & 0x04), SmOT.DHWFlowRate);
+          if(flrused == 1)
+          { if(SmOT.HotWater_present)
+            { if((SmOT.BoilerStatus & 0x04) || SmOT.DHWFlowRate > 0.f)
+                need = 1;
+            }
+          } else {
+              need = 1;
+          }
+
+          if(need)
+          { request = ot.buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::DHWFlowRate, 0); //19
+            break;
+          }
+      }
+//        break;
 
       case 14: //getFault flags
  //Serial.printf("14 Request: %d\n",OpenThermMessageID::ASFflags);
@@ -1527,7 +1536,6 @@ M0:
 
     return request;
 }
-
 
 /* return 0 if no response, 1 if have responce */
 int OTloop(void)
